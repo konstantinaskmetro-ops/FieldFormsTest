@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Service Call Report</title>
+  <link rel="stylesheet" href="../assets/portal.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a class="back-link" href="../index.html">&larr; Back to Sections &amp; Forms</a>
+      <span class="draft-indicator" id="draft-indicator">Draft auto-save ready</span>
+    </div>
+
+    <form id="service-call-form">
+      <div class="card">
+        <h1>Service Call Report</h1>
+        <p class="subtitle">Section: Service Form — Unfinished values stay saved until submitted.</p>
+
+        <div class="grid-2 mt-14">
+          <div class="field">
+            <label for="site-name">Site Name *</label>
+            <input type="text" id="site-name" name="siteName" placeholder="e.g. T20247 - The Beach" required />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Notification Received</h2>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="notification-datetime">Date &amp; Time *</label>
+            <input type="datetime-local" id="notification-datetime" name="notificationDateTime" required />
+          </div>
+
+          <div class="field">
+            <label for="automated-notification">Automated Notification *</label>
+            <select id="automated-notification" name="automatedNotification" required>
+              <option value="">-- Select YES or NO --</option>
+              <option value="YES">YES</option>
+              <option value="NO">NO</option>
+            </select>
+          </div>
+        </div>
+
+        <h2 class="mt-14">Or Customer Call</h2>
+        <div class="grid-3">
+          <div class="field">
+            <label for="caller-name">Name</label>
+            <input type="text" id="caller-name" name="callerName" placeholder="Caller name" />
+          </div>
+
+          <div class="field">
+            <label for="caller-phone">Phone Number</label>
+            <input type="tel" id="caller-phone" name="callerPhone" placeholder="e.g. 021 555 0199" />
+          </div>
+
+          <div class="field">
+            <label for="pfa-number">PFA Number</label>
+            <input type="text" id="pfa-number" name="pfaNumber" placeholder="e.g. PFA-12345" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Attended</h2>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="attended-date">Date *</label>
+            <input type="date" id="attended-date" name="attendedDate" required />
+          </div>
+
+          <div class="field">
+            <label for="time-in">Time In *</label>
+            <input type="time" id="time-in" name="timeIn" required />
+          </div>
+
+          <div class="field">
+            <label for="time-out">Time Out *</label>
+            <input type="time" id="time-out" name="timeOut" required />
+          </div>
+        </div>
+
+        <div class="grid-2 mt-14">
+          <div class="field">
+            <label for="system-type">System *</label>
+            <select id="system-type" name="system" required>
+              <option value="">-- Select System --</option>
+              <option value="Fire Alarm">Fire Alarm</option>
+              <option value="Sprinkler">Sprinkler</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="event-type">Event *</label>
+            <select id="event-type" name="event" required>
+              <option value="">-- Select Event --</option>
+              <option value="FIRE">FIRE</option>
+              <option value="DEFECT">DEFECT</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Work &amp; Materials</h2>
+
+        <div class="field">
+          <label for="work-requested">Work Requested *</label>
+          <textarea id="work-requested" name="workRequested" placeholder="Describe what was requested..." required></textarea>
+        </div>
+
+        <div class="field mt-14">
+          <label for="job-carried-out">Job Carried Out *</label>
+          <textarea id="job-carried-out" name="jobCarriedOut" placeholder="Describe work completed on site..." required></textarea>
+        </div>
+
+        <div class="field mt-14">
+          <label for="additional-work">Additional Work Required</label>
+          <textarea id="additional-work" name="additionalWorkRequired" placeholder="Any follow-up or quoted work required..."></textarea>
+        </div>
+
+        <div class="field mt-14">
+          <label for="material-used">Material Used</label>
+          <textarea id="material-used" name="materialUsed" placeholder="List parts, detectors, valves, or materials used..."></textarea>
+        </div>
+
+        <div class="footer-bar">
+          <button type="button" class="btn-remove" id="clear-draft-btn">Clear Draft</button>
+          <button type="submit" class="btn-primary" id="submit-btn">Submit Service Call Report</button>
+        </div>
+
+        <div id="status-msg" class="status"></div>
+      </div>
+    </form>
+  </div>
+
+  <script src="../assets/draft-storage.js"></script>
+  <script>
+    const WORKER_URL = "https://fieldformstest.konstantin-askmetro.workers.dev";
+    const DRAFT_KEY = "service_forms_service_call_report";
+
+    const form = document.getElementById("service-call-form");
+    const submitBtn = document.getElementById("submit-btn");
+    const clearDraftBtn = document.getElementById("clear-draft-btn");
+    const statusMsg = document.getElementById("status-msg");
+    const draftIndicator = document.getElementById("draft-indicator");
+
+    const fieldIds = [
+      "site-name",
+      "notification-datetime",
+      "automated-notification",
+      "caller-name",
+      "caller-phone",
+      "pfa-number",
+      "attended-date",
+      "time-in",
+      "time-out",
+      "system-type",
+      "event-type",
+      "work-requested",
+      "job-carried-out",
+      "additional-work",
+      "material-used"
+    ];
+
+    function markDraftSaved(isoStr) {
+      const t = window.FormDraft.formatSavedTime(isoStr);
+      draftIndicator.textContent = t ? `Draft saved at ${t}` : "Draft auto-save ready";
+    }
+
+    function collectFormData() {
+      return {
+        siteName: document.getElementById("site-name").value.trim(),
+        notificationDateTime: document.getElementById("notification-datetime").value,
+        automatedNotification: document.getElementById("automated-notification").value,
+        customerCall: {
+          name: document.getElementById("caller-name").value.trim(),
+          phoneNumber: document.getElementById("caller-phone").value.trim(),
+          pfaNumber: document.getElementById("pfa-number").value.trim()
+        },
+        attended: {
+          date: document.getElementById("attended-date").value,
+          timeIn: document.getElementById("time-in").value,
+          timeOut: document.getElementById("time-out").value,
+          system: document.getElementById("system-type").value,
+          event: document.getElementById("event-type").value
+        },
+        workRequested: document.getElementById("work-requested").value.trim(),
+        jobCarriedOut: document.getElementById("job-carried-out").value.trim(),
+        additionalWorkRequired: document.getElementById("additional-work").value.trim(),
+        materialUsed: document.getElementById("material-used").value.trim()
+      };
+    }
+
+    function persistDraft() {
+      const d = collectFormData();
+      window.FormDraft.save(DRAFT_KEY, {
+        siteName: d.siteName,
+        notificationDateTime: d.notificationDateTime,
+        automatedNotification: d.automatedNotification,
+        callerName: d.customerCall.name,
+        callerPhone: d.customerCall.phoneNumber,
+        pfaNumber: d.customerCall.pfaNumber,
+        attendedDate: d.attended.date,
+        timeIn: d.attended.timeIn,
+        timeOut: d.attended.timeOut,
+        system: d.attended.system,
+        event: d.attended.event,
+        workRequested: d.workRequested,
+        jobCarriedOut: d.jobCarriedOut,
+        additionalWorkRequired: d.additionalWorkRequired,
+        materialUsed: d.materialUsed
+      });
+      markDraftSaved(new Date().toISOString());
+    }
+
+    function restoreDraftIfPresent() {
+      const saved = window.FormDraft.load(DRAFT_KEY);
+      if (!saved || !saved.data) return;
+
+      const s = saved.data;
+      document.getElementById("site-name").value = s.siteName || "";
+      document.getElementById("notification-datetime").value = s.notificationDateTime || "";
+      document.getElementById("automated-notification").value = s.automatedNotification || "";
+      document.getElementById("caller-name").value = s.callerName || "";
+      document.getElementById("caller-phone").value = s.callerPhone || "";
+      document.getElementById("pfa-number").value = s.pfaNumber || "";
+      document.getElementById("attended-date").value = s.attendedDate || "";
+      document.getElementById("time-in").value = s.timeIn || "";
+      document.getElementById("time-out").value = s.timeOut || "";
+      document.getElementById("system-type").value = s.system || "";
+      document.getElementById("event-type").value = s.event || "";
+      document.getElementById("work-requested").value = s.workRequested || "";
+      document.getElementById("job-carried-out").value = s.jobCarriedOut || "";
+      document.getElementById("additional-work").value = s.additionalWorkRequired || "";
+      document.getElementById("material-used").value = s.materialUsed || "";
+
+      markDraftSaved(saved.savedAt);
+    }
+
+    function setStatus(type, message) {
+      statusMsg.className = `status ${type}`;
+      statusMsg.textContent = message;
+    }
+
+    fieldIds.forEach((id) => {
+      const el = document.getElementById(id);
+      el.addEventListener("input", persistDraft);
+      el.addEventListener("change", persistDraft);
+    });
+
+    clearDraftBtn.addEventListener("click", () => {
+      window.FormDraft.clear(DRAFT_KEY);
+      form.reset();
+      draftIndicator.textContent = "Draft cleared";
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusMsg.className = "status";
+      statusMsg.textContent = "";
+
+      const data = collectFormData();
+
+      const summaryText = [
+        `Form Type: Service Call Report`,
+        `Section: Service Form`,
+        `Site Name: ${data.siteName}`,
+        `--- Notification Received ---`,
+        `Date & Time: ${data.notificationDateTime}`,
+        `Automated Notification: ${data.automatedNotification}`,
+        `Customer Call -> Name: ${data.customerCall.name || "—"} | Phone: ${data.customerCall.phoneNumber || "—"} | PFA #: ${data.customerCall.pfaNumber || "—"}`,
+        `--- Attended ---`,
+        `Date: ${data.attended.date} | Time In: ${data.attended.timeIn} | Time Out: ${data.attended.timeOut}`,
+        `System: ${data.attended.system} | Event: ${data.attended.event}`,
+        `--- Work & Materials ---`,
+        `Work Requested: ${data.workRequested}`,
+        `Job Carried Out: ${data.jobCarriedOut}`,
+        `Additional Work Required: ${data.additionalWorkRequired || "—"}`,
+        `Material Used: ${data.materialUsed || "—"}`
+      ].join("\n");
+
+      const payload = {
+        formType: "Service Call Report",
+        section: "Service Form",
+        ...data,
+        summaryText
+      };
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting...";
+
+      try {
+        const res = await fetch(WORKER_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        setStatus("ok", "Service Call Report submitted successfully.");
+        window.FormDraft.clear(DRAFT_KEY);
+        draftIndicator.textContent = "Draft cleared after submission";
+        form.reset();
+      } catch (err) {
+        setStatus("err", `Error submitting Service Call Report (${err.message}). Your draft is still saved.`);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Submit Service Call Report";
+      }
+    });
+
+    restoreDraftIfPresent();
+  </script>
+</body>
+</html>

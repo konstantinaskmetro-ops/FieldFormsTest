@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weekly Timesheet</title>
+  <link rel="stylesheet" href="../assets/portal.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a class="back-link" href="../index.html">&larr; Back to Sections &amp; Forms</a>
+      <span class="draft-indicator" id="draft-indicator">Draft auto-save ready</span>
+    </div>
+
+    <form id="timesheet-form">
+      <div class="card">
+        <h1>Field Timesheet</h1>
+        <p class="subtitle">Select technician, week dates, and add one or more daily work lines.</p>
+
+        <div class="grid-3 mt-14">
+          <div class="field">
+            <label for="technician">Technician Name *</label>
+            <select id="technician" name="technician" required>
+              <option value="">-- Select Technician --</option>
+              <option value="CHAYU">Tank Yuen Khai Chan - CHAYU</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="week-start">Week Starts *</label>
+            <input type="date" id="week-start" name="weekStart" required />
+          </div>
+
+          <div class="field">
+            <label for="week-end">Week Ends *</label>
+            <input type="date" id="week-end" name="weekEnd" required />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="lines-header">
+          <h2>Timesheet Entries</h2>
+          <button type="button" class="btn-secondary" id="add-line-btn">+ Add Line</button>
+        </div>
+
+        <div id="lines-container"></div>
+
+        <div class="line-notes">
+          <div class="sig-header">
+            <label for="signature-pad">Technician Signature</label>
+            <span id="sig-status" class="sig-status">Not signed</span>
+          </div>
+          <div class="sig-box">
+            <canvas id="signature-pad"></canvas>
+          </div>
+          <div class="sig-actions">
+            <span class="subtitle">Sign using finger, stylus, or mouse.</span>
+            <button type="button" class="btn-remove" id="clear-sig-btn">Clear Signature</button>
+          </div>
+        </div>
+
+        <div class="footer-bar">
+          <div class="total-box">
+            Weekly Total Hours: <span id="weekly-total">0.00</span>
+          </div>
+          <button type="submit" class="btn-primary" id="submit-btn">Submit Timesheet</button>
+        </div>
+
+        <div id="status-msg" class="status"></div>
+      </div>
+    </form>
+  </div>
+
+  <template id="line-template">
+    <div class="line-card">
+      <div class="line-top">
+        <span class="line-title">Line <span class="line-number">1</span></span>
+        <button type="button" class="btn-remove remove-line-btn">Remove</button>
+      </div>
+
+      <div class="line-grid">
+        <div class="field">
+          <label>Date *</label>
+          <input type="date" class="line-date" required />
+        </div>
+
+        <div class="field">
+          <label>Weekday</label>
+          <div class="weekday-badge line-weekday">—</div>
+        </div>
+
+        <div class="field">
+          <label>Job Type *</label>
+          <select class="line-job-type" required>
+            <option value="">-- Select --</option>
+            <option value="Project">Project</option>
+            <option value="Service">Service</option>
+            <option value="Testing">Testing</option>
+            <option value="Callout">Callout</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Site Name *</label>
+          <input type="text" class="line-site-name" placeholder="e.g. T20247 - The Beach" required />
+        </div>
+
+        <div class="field">
+          <label>Job Number *</label>
+          <input type="text" class="line-job-number" placeholder="e.g. 73480-90400" required />
+        </div>
+
+        <div class="field">
+          <label>Start Time *</label>
+          <input type="time" class="line-start-time" required />
+        </div>
+
+        <div class="field">
+          <label>End Time *</label>
+          <input type="time" class="line-end-time" required />
+        </div>
+
+        <div class="field">
+          <label>Total Hours *</label>
+          <input type="number" class="line-total-hours" step="0.25" min="0" placeholder="0.00" required />
+        </div>
+      </div>
+
+      <div class="field line-notes">
+        <label>Notes</label>
+        <input type="text" class="line-notes-input" placeholder="Optional work details, travel, or notes..." />
+      </div>
+    </div>
+  </template>
+
+  <script src="../assets/draft-storage.js"></script>
+  <script>
+    const WORKER_URL = "https://fieldformstest.konstantin-askmetro.workers.dev";
+    const DRAFT_KEY = "timesheets_weekly_timesheet";
+
+    const linesContainer = document.getElementById("lines-container");
+    const lineTemplate = document.getElementById("line-template");
+    const addLineBtn = document.getElementById("add-line-btn");
+    const weeklyTotalEl = document.getElementById("weekly-total");
+    const form = document.getElementById("timesheet-form");
+    const submitBtn = document.getElementById("submit-btn");
+    const statusMsg = document.getElementById("status-msg");
+    const draftIndicator = document.getElementById("draft-indicator");
+
+    const techSelect = document.getElementById("technician");
+    const weekStartInput = document.getElementById("week-start");
+    const weekEndInput = document.getElementById("week-end");
+
+    const sigCanvas = document.getElementById("signature-pad");
+    const sigCtx = sigCanvas.getContext("2d");
+    const clearSigBtn = document.getElementById("clear-sig-btn");
+    const sigStatusEl = document.getElementById("sig-status");
+
+    const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    let isDrawing = false;
+    let hasSignature = false;
+    let lastPoint = null;
+    let isRestoringDraft = false;
+
+    function markDraftSaved(isoStr) {
+      const t = window.FormDraft.formatSavedTime(isoStr);
+      draftIndicator.textContent = t ? `Draft saved at ${t}` : "Draft auto-save ready";
+    }
+
+    function updateSigStatus() {
+      sigStatusEl.textContent = hasSignature ? "Signed" : "Not signed";
+      sigStatusEl.className = hasSignature ? "sig-status signed" : "sig-status";
+    }
+
+    function drawDataUrlToCanvas(dataUrl) {
+      if (!dataUrl) return;
+      const rect = sigCanvas.getBoundingClientRect();
+      const width = Math.max(1, Math.floor(rect.width));
+      const height = Math.max(1, Math.floor(rect.height));
+      const img = new Image();
+      img.onload = () => {
+        sigCtx.drawImage(img, 0, 0, width, height);
+        hasSignature = true;
+        updateSigStatus();
+      };
+      img.src = dataUrl;
+    }
+
+    function resizeSignatureCanvas(preserveExisting = true) {
+      const rect = sigCanvas.getBoundingClientRect();
+      const width = Math.max(1, Math.floor(rect.width));
+      const height = Math.max(1, Math.floor(rect.height));
+      const dpr = window.devicePixelRatio || 1;
+
+      const prevDataUrl = preserveExisting && hasSignature ? sigCanvas.toDataURL("image/png") : null;
+
+      sigCanvas.width = Math.floor(width * dpr);
+      sigCanvas.height = Math.floor(height * dpr);
+      sigCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sigCtx.lineCap = "round";
+      sigCtx.lineJoin = "round";
+      sigCtx.lineWidth = 2.5;
+      sigCtx.strokeStyle = "#111827";
+
+      if (prevDataUrl) {
+        drawDataUrlToCanvas(prevDataUrl);
+      }
+    }
+
+    function clearSignature(shouldSave = true) {
+      sigCtx.save();
+      sigCtx.setTransform(1, 0, 0, 1, 0, 0);
+      sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+      sigCtx.restore();
+      hasSignature = false;
+      lastPoint = null;
+      updateSigStatus();
+      if (shouldSave) persistDraft();
+    }
+
+    function getCanvasPoint(e) {
+      const rect = sigCanvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    }
+
+    sigCanvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      sigCanvas.setPointerCapture(e.pointerId);
+      isDrawing = true;
+      lastPoint = getCanvasPoint(e);
+
+      sigCtx.beginPath();
+      sigCtx.arc(lastPoint.x, lastPoint.y, sigCtx.lineWidth / 2, 0, Math.PI * 2);
+      sigCtx.fillStyle = sigCtx.strokeStyle;
+      sigCtx.fill();
+
+      hasSignature = true;
+      updateSigStatus();
+    });
+
+    sigCanvas.addEventListener("pointermove", (e) => {
+      if (!isDrawing || !lastPoint) return;
+      e.preventDefault();
+      const pt = getCanvasPoint(e);
+
+      sigCtx.beginPath();
+      sigCtx.moveTo(lastPoint.x, lastPoint.y);
+      sigCtx.lineTo(pt.x, pt.y);
+      sigCtx.stroke();
+
+      lastPoint = pt;
+      hasSignature = true;
+      updateSigStatus();
+    });
+
+    const stopDrawing = (e) => {
+      if (!isDrawing) return;
+      if (e && sigCanvas.hasPointerCapture?.(e.pointerId)) {
+        sigCanvas.releasePointerCapture(e.pointerId);
+      }
+      isDrawing = false;
+      lastPoint = null;
+      persistDraft();
+    };
+
+    sigCanvas.addEventListener("pointerup", stopDrawing);
+    sigCanvas.addEventListener("pointercancel", stopDrawing);
+    clearSigBtn.addEventListener("click", () => clearSignature(true));
+    window.addEventListener("resize", () => resizeSignatureCanvas(true));
+
+    function getWeekdayFromDateStr(dateStr) {
+      if (!dateStr) return "—";
+      const parts = dateStr.split("-").map(Number);
+      if (parts.length !== 3) return "—";
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      if (Number.isNaN(d.getTime())) return "—";
+      return WEEKDAYS[d.getDay()];
+    }
+
+    function calculateHours(startStr, endStr) {
+      if (!startStr || !endStr) return null;
+      const [sh, sm] = startStr.split(":").map(Number);
+      const [eh, em] = endStr.split(":").map(Number);
+      if ([sh, sm, eh, em].some(Number.isNaN)) return null;
+
+      let startMins = sh * 60 + sm;
+      let endMins = eh * 60 + em;
+      if (endMins < startMins) {
+        endMins += 24 * 60;
+      }
+
+      const diffHours = (endMins - startMins) / 60;
+      return Math.round(diffHours * 100) / 100;
+    }
+
+    function updateWeeklyTotal() {
+      let sum = 0;
+      linesContainer.querySelectorAll(".line-total-hours").forEach((input) => {
+        const val = parseFloat(input.value);
+        if (!Number.isNaN(val) && val > 0) {
+          sum += val;
+        }
+      });
+      weeklyTotalEl.textContent = sum.toFixed(2);
+    }
+
+    function renumberLines() {
+      const cards = linesContainer.querySelectorAll(".line-card");
+      cards.forEach((card, idx) => {
+        card.querySelector(".line-number").textContent = idx + 1;
+        const removeBtn = card.querySelector(".remove-line-btn");
+        removeBtn.style.display = cards.length > 1 ? "inline-block" : "none";
+      });
+    }
+
+    function collectLines() {
+      return Array.from(linesContainer.querySelectorAll(".line-card")).map((card, i) => {
+        const date = card.querySelector(".line-date").value;
+        const weekday = getWeekdayFromDateStr(date);
+        const jobType = card.querySelector(".line-job-type").value;
+        const siteName = card.querySelector(".line-site-name").value.trim();
+        const jobNumber = card.querySelector(".line-job-number").value.trim();
+        const startTime = card.querySelector(".line-start-time").value;
+        const endTime = card.querySelector(".line-end-time").value;
+        const totalHours = parseFloat(card.querySelector(".line-total-hours").value) || 0;
+        const notes = card.querySelector(".line-notes-input").value.trim();
+
+        return {
+          lineNumber: i + 1,
+          date,
+          weekday,
+          jobType,
+          siteName,
+          jobNumber,
+          startTime,
+          endTime,
+          totalHours,
+          notes
+        };
+      });
+    }
+
+    function persistDraft() {
+      if (isRestoringDraft) return;
+      const draftData = {
+        technicianId: techSelect.value,
+        weekStart: weekStartInput.value,
+        weekEnd: weekEndInput.value,
+        lines: collectLines(),
+        hasSignature,
+        signatureDataUrl: hasSignature ? sigCanvas.toDataURL("image/png") : null
+      };
+      window.FormDraft.save(DRAFT_KEY, draftData);
+      markDraftSaved(new Date().toISOString());
+    }
+
+    function addLine(initial = null) {
+      const clone = lineTemplate.content.cloneNode(true);
+      const card = clone.querySelector(".line-card");
+
+      const dateInput = card.querySelector(".line-date");
+      const weekdayEl = card.querySelector(".line-weekday");
+      const jobTypeInput = card.querySelector(".line-job-type");
+      const siteNameInput = card.querySelector(".line-site-name");
+      const jobNumberInput = card.querySelector(".line-job-number");
+      const startInput = card.querySelector(".line-start-time");
+      const endInput = card.querySelector(".line-end-time");
+      const hoursInput = card.querySelector(".line-total-hours");
+      const notesInput = card.querySelector(".line-notes-input");
+      const removeBtn = card.querySelector(".remove-line-btn");
+
+      if (initial) {
+        if (typeof initial === "string") {
+          dateInput.value = initial;
+          weekdayEl.textContent = getWeekdayFromDateStr(initial);
+        } else {
+          dateInput.value = initial.date || "";
+          weekdayEl.textContent = getWeekdayFromDateStr(initial.date || "");
+          jobTypeInput.value = initial.jobType || "";
+          siteNameInput.value = initial.siteName || "";
+          jobNumberInput.value = initial.jobNumber || "";
+          startInput.value = initial.startTime || "";
+          endInput.value = initial.endTime || "";
+          if (typeof initial.totalHours === "number" && initial.totalHours > 0) {
+            hoursInput.value = initial.totalHours.toFixed(2);
+          }
+          notesInput.value = initial.notes || "";
+        }
+      }
+
+      dateInput.addEventListener("change", () => {
+        weekdayEl.textContent = getWeekdayFromDateStr(dateInput.value);
+        persistDraft();
+      });
+
+      const autoCalc = () => {
+        const calc = calculateHours(startInput.value, endInput.value);
+        if (calc !== null) {
+          hoursInput.value = calc.toFixed(2);
+          updateWeeklyTotal();
+        }
+        persistDraft();
+      };
+
+      startInput.addEventListener("change", autoCalc);
+      endInput.addEventListener("change", autoCalc);
+      hoursInput.addEventListener("input", () => {
+        updateWeeklyTotal();
+        persistDraft();
+      });
+      jobTypeInput.addEventListener("change", persistDraft);
+      siteNameInput.addEventListener("input", persistDraft);
+      jobNumberInput.addEventListener("input", persistDraft);
+      notesInput.addEventListener("input", persistDraft);
+
+      removeBtn.addEventListener("click", () => {
+        card.remove();
+        renumberLines();
+        updateWeeklyTotal();
+        persistDraft();
+      });
+
+      linesContainer.appendChild(card);
+      renumberLines();
+      updateWeeklyTotal();
+    }
+
+    function restoreDraftIfPresent() {
+      const saved = window.FormDraft.load(DRAFT_KEY);
+      if (!saved || !saved.data) {
+        addLine();
+        return;
+      }
+
+      isRestoringDraft = true;
+      const d = saved.data;
+      techSelect.value = d.technicianId || "";
+      weekStartInput.value = d.weekStart || "";
+      weekEndInput.value = d.weekEnd || "";
+
+      linesContainer.innerHTML = "";
+      if (Array.isArray(d.lines) && d.lines.length > 0) {
+        d.lines.forEach((row) => addLine(row));
+      } else {
+        addLine();
+      }
+
+      if (d.hasSignature && d.signatureDataUrl) {
+        drawDataUrlToCanvas(d.signatureDataUrl);
+      }
+
+      isRestoringDraft = false;
+      markDraftSaved(saved.savedAt);
+    }
+
+    function setStatus(type, message) {
+      statusMsg.className = `status ${type}`;
+      statusMsg.textContent = message;
+    }
+
+    techSelect.addEventListener("change", persistDraft);
+    weekStartInput.addEventListener("change", persistDraft);
+    weekEndInput.addEventListener("change", persistDraft);
+
+    addLineBtn.addEventListener("click", () => {
+      const existingDates = Array.from(linesContainer.querySelectorAll(".line-date"))
+        .map((el) => el.value)
+        .filter(Boolean);
+      const lastDate = existingDates[existingDates.length - 1] || "";
+      addLine(lastDate);
+      persistDraft();
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusMsg.className = "status";
+      statusMsg.textContent = "";
+
+      const technicianId = techSelect.value;
+      const technicianName = techSelect.options[techSelect.selectedIndex]?.text || "";
+      const weekStart = weekStartInput.value;
+      const weekEnd = weekEndInput.value;
+
+      if (weekStart && weekEnd && weekEnd < weekStart) {
+        setStatus("err", "Week Ends date cannot be earlier than Week Starts date.");
+        return;
+      }
+
+      const lines = collectLines();
+      const weeklyTotalHours = lines.reduce((acc, row) => acc + row.totalHours, 0);
+      const signatureDataUrl = hasSignature ? sigCanvas.toDataURL("image/png") : null;
+
+      const summaryText = [
+        `Form Type: Timesheet`,
+        `Section: Timesheets`,
+        `Technician: ${technicianName} (${technicianId})`,
+        `Week: ${weekStart} to ${weekEnd}`,
+        `Total Hours: ${weeklyTotalHours.toFixed(2)}`,
+        `Signature: ${hasSignature ? "Provided (PNG)" : "Not provided"}`,
+        `--- Entries ---`,
+        ...lines.map(
+          (l) =>
+            `#${l.lineNumber} | ${l.date} (${l.weekday}) | ${l.jobType} | Site: ${l.siteName} | Job #: ${l.jobNumber} | ${l.startTime}-${l.endTime} (${l.totalHours.toFixed(2)}h)${l.notes ? ` | Notes: ${l.notes}` : ""}`
+        )
+      ].join("\n");
+
+      const payload = {
+        formType: "Timesheet",
+        section: "Timesheets",
+        technicianId,
+        technicianName,
+        weekStart,
+        weekEnd,
+        weeklyTotalHours,
+        hasSignature,
+        signatureDataUrl,
+        lines,
+        summaryText
+      };
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting...";
+
+      try {
+        const res = await fetch(WORKER_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        setStatus("ok", "Timesheet submitted successfully.");
+        window.FormDraft.clear(DRAFT_KEY);
+        draftIndicator.textContent = "Draft cleared after submission";
+        form.reset();
+        clearSignature(false);
+        linesContainer.innerHTML = "";
+        addLine();
+      } catch (err) {
+        setStatus("err", `Error submitting timesheet (${err.message}). Your draft is still saved.`);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Submit Timesheet";
+      }
+    });
+
+    resizeSignatureCanvas(false);
+    restoreDraftIfPresent();
+  </script>
+</body>
+</html>
