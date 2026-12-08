@@ -3,722 +3,158 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Field Timesheet Submission</title>
-  <style>
-    :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --border: #d7dee8;
-      --text: #1b2430;
-      --muted: #5c6b7f;
-      --primary: #1d5fd6;
-      --primary-hover: #1549a8;
-      --danger: #b42318;
-      --danger-bg: #fef3f2;
-      --ok: #067647;
-      --ok-bg: #ecfdf3;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      padding: 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
-    }
-
-    .container {
-      max-width: 1050px;
-      margin: 0 auto;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 20px;
-      margin-bottom: 16px;
-      box-shadow: 0 1px 3px rgba(16, 24, 40, 0.05);
-    }
-
-    h1 {
-      margin: 0 0 6px;
-      font-size: 1.45rem;
-    }
-
-    .subtitle {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-      margin-top: 16px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    label {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    input,
-    select {
-      width: 100%;
-      padding: 9px 10px;
-      font-size: 0.95rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: #fff;
-      color: var(--text);
-    }
-
-    input:focus,
-    select:focus {
-      outline: 2px solid rgba(29, 95, 214, 0.25);
-      border-color: var(--primary);
-    }
-
-    .weekday-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 38px;
-      padding: 0 10px;
-      border-radius: 6px;
-      background: #eef3fb;
-      color: #1d4ed8;
-      font-weight: 700;
-      font-size: 0.9rem;
-      border: 1px solid #c9daf8;
-    }
-
-    .lines-header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    .lines-header h2 {
-      margin: 0;
-      font-size: 1.15rem;
-    }
-
-    .line-card {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px;
-      margin-bottom: 12px;
-      background: #fafbfd;
-    }
-
-    .line-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-
-    .line-title {
-      font-weight: 700;
-      font-size: 0.95rem;
-      color: var(--muted);
-    }
-
-    .line-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 12px;
-      align-items: end;
-    }
-
-    .line-notes {
-      margin-top: 12px;
-    }
-
-    .sig-header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-
-    .sig-status {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--muted);
-    }
-
-    .sig-status.signed {
-      color: var(--ok);
-    }
-
-    .sig-box {
-      border: 1px dashed #9fb0c7;
-      border-radius: 8px;
-      background: #fafbfd;
-      overflow: hidden;
-    }
-
-    #signature-pad {
-      display: block;
-      width: 100%;
-      height: 150px;
-      touch-action: none;
-      cursor: crosshair;
-      background: #ffffff;
-    }
-
-    .sig-actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-top: 8px;
-    }
-
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 7px;
-      padding: 10px 16px;
-      font-size: 0.95rem;
-      font-weight: 600;
-    }
-
-    .btn-secondary {
-      background: #e8effc;
-      color: var(--primary);
-    }
-
-    .btn-secondary:hover {
-      background: #d7e4fb;
-    }
-
-    .btn-remove {
-      background: transparent;
-      color: var(--danger);
-      padding: 6px 10px;
-      font-size: 0.85rem;
-    }
-
-    .btn-remove:hover {
-      background: var(--danger-bg);
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-      padding: 12px 22px;
-    }
-
-    .btn-primary:hover {
-      background: var(--primary-hover);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .footer-bar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 14px;
-      margin-top: 10px;
-    }
-
-    .total-box {
-      font-size: 1.05rem;
-      font-weight: 700;
-    }
-
-    .status {
-      margin-top: 12px;
-      padding: 10px 14px;
-      border-radius: 7px;
-      font-size: 0.92rem;
-      display: none;
-    }
-
-    .status.ok {
-      display: block;
-      background: var(--ok-bg);
-      color: var(--ok);
-      border: 1px solid #abefc6;
-    }
-
-    .status.err {
-      display: block;
-      background: var(--danger-bg);
-      color: var(--danger);
-      border: 1px solid #fecdca;
-    }
-  </style>
+  <title>Field Forms Portal</title>
+  <link rel="stylesheet" href="./assets/portal.css" />
 </head>
 <body>
   <div class="container">
-    <form id="timesheet-form">
-      <div class="card">
-        <h1>Field Timesheet</h1>
-        <p class="subtitle">Select technician, week dates, and add one or more daily work lines.</p>
-
-        <div class="grid-3">
-          <div class="field">
-            <label for="technician">Technician Name *</label>
-            <select id="technician" name="technician" required>
-              <option value="">-- Select Technician --</option>
-              <option value="CHAYU">Tank Yuen Khai Chan - CHAYU</option>
-              <!-- Add more technicians here as <option value="ID">Full Name - CODE</option> -->
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="week-start">Week Starts *</label>
-            <input type="date" id="week-start" name="weekStart" required />
-          </div>
-
-          <div class="field">
-            <label for="week-end">Week Ends *</label>
-            <input type="date" id="week-end" name="weekEnd" required />
-          </div>
+    <div class="card">
+      <div class="portal-header">
+        <div>
+          <h1>Field Forms Portal</h1>
+          <p class="subtitle">Step 1: Choose a section. Step 2: Choose a form to open.</p>
         </div>
+        <a class="portal-brand" href="./index.html" aria-label="Ask Metro Fire Home">
+          <img class="portal-logo" src="./assets/logo.png" alt="Ask Metro Fire logo" />
+        </a>
       </div>
 
-      <div class="card">
-        <div class="lines-header">
-          <h2>Timesheet Entries</h2>
-          <button type="button" class="btn-secondary" id="add-line-btn">+ Add Line</button>
+      <div class="section-grid" id="section-grid"></div>
+    </div>
+
+    <div class="card" id="forms-card" style="display: none;">
+      <div class="lines-header">
+        <div>
+          <h2 id="selected-section-title">Forms</h2>
+          <p class="subtitle" id="selected-section-desc"></p>
         </div>
-
-        <div id="lines-container"></div>
-
-        <div class="line-notes">
-          <div class="sig-header">
-            <label for="signature-pad">Technician Signature</label>
-            <span id="sig-status" class="sig-status">Not signed</span>
-          </div>
-          <div class="sig-box">
-            <canvas id="signature-pad"></canvas>
-          </div>
-          <div class="sig-actions">
-            <span class="subtitle">Sign using finger, stylus, or mouse.</span>
-            <button type="button" class="btn-remove" id="clear-sig-btn">Clear Signature</button>
-          </div>
-        </div>
-
-        <div class="footer-bar">
-          <div class="total-box">
-            Weekly Total Hours: <span id="weekly-total">0.00</span>
-          </div>
-          <button type="submit" class="btn-primary" id="submit-btn">Submit Timesheet</button>
-        </div>
-
-        <div id="status-msg" class="status"></div>
       </div>
-    </form>
+      <div class="form-list" id="form-list"></div>
+    </div>
   </div>
 
-  <template id="line-template">
-    <div class="line-card">
-      <div class="line-top">
-        <span class="line-title">Line <span class="line-number">1</span></span>
-        <button type="button" class="btn-remove remove-line-btn">Remove</button>
-      </div>
-
-      <div class="line-grid">
-        <div class="field">
-          <label>Date *</label>
-          <input type="date" class="line-date" required />
-        </div>
-
-        <div class="field">
-          <label>Weekday</label>
-          <div class="weekday-badge line-weekday">—</div>
-        </div>
-
-        <div class="field">
-          <label>Job Type *</label>
-          <select class="line-job-type" required>
-            <option value="">-- Select --</option>
-            <option value="Project">Project</option>
-            <option value="Service">Service</option>
-            <option value="Testing">Testing</option>
-            <option value="Callout">Callout</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label>Site Name *</label>
-          <input type="text" class="line-site-name" placeholder="e.g. T20247 - The Beach" required />
-        </div>
-
-        <div class="field">
-          <label>Job Number *</label>
-          <input type="text" class="line-job-number" placeholder="e.g. 73480-90400" required />
-        </div>
-
-        <div class="field">
-          <label>Start Time *</label>
-          <input type="time" class="line-start-time" required />
-        </div>
-
-        <div class="field">
-          <label>End Time *</label>
-          <input type="time" class="line-end-time" required />
-        </div>
-
-        <div class="field">
-          <label>Total Hours *</label>
-          <input type="number" class="line-total-hours" step="0.25" min="0" placeholder="0.00" required />
-        </div>
-      </div>
-
-      <div class="field line-notes">
-        <label>Notes</label>
-        <input type="text" class="line-notes-input" placeholder="Optional work details, travel, or notes..." />
-      </div>
-    </div>
-  </template>
-
   <script>
-    const WORKER_URL = "https://fieldformstest.konstantin-askmetro.workers.dev";
-
-    const linesContainer = document.getElementById("lines-container");
-    const lineTemplate = document.getElementById("line-template");
-    const addLineBtn = document.getElementById("add-line-btn");
-    const weeklyTotalEl = document.getElementById("weekly-total");
-    const form = document.getElementById("timesheet-form");
-    const submitBtn = document.getElementById("submit-btn");
-    const statusMsg = document.getElementById("status-msg");
-
-    const sigCanvas = document.getElementById("signature-pad");
-    const sigCtx = sigCanvas.getContext("2d");
-    const clearSigBtn = document.getElementById("clear-sig-btn");
-    const sigStatusEl = document.getElementById("sig-status");
-
-    const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-    let isDrawing = false;
-    let hasSignature = false;
-    let lastPoint = null;
-
-    function updateSigStatus() {
-      sigStatusEl.textContent = hasSignature ? "Signed" : "Not signed";
-      sigStatusEl.className = hasSignature ? "sig-status signed" : "sig-status";
-    }
-
-    function resizeSignatureCanvas(preserveExisting = true) {
-      const rect = sigCanvas.getBoundingClientRect();
-      const width = Math.max(1, Math.floor(rect.width));
-      const height = Math.max(1, Math.floor(rect.height));
-      const dpr = window.devicePixelRatio || 1;
-
-      const prevDataUrl = preserveExisting && hasSignature ? sigCanvas.toDataURL("image/png") : null;
-
-      sigCanvas.width = Math.floor(width * dpr);
-      sigCanvas.height = Math.floor(height * dpr);
-      sigCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      sigCtx.lineCap = "round";
-      sigCtx.lineJoin = "round";
-      sigCtx.lineWidth = 2.5;
-      sigCtx.strokeStyle = "#111827";
-
-      if (prevDataUrl) {
-        const img = new Image();
-        img.onload = () => {
-          sigCtx.drawImage(img, 0, 0, width, height);
-        };
-        img.src = prevDataUrl;
+    const PORTAL_SECTIONS = [
+      {
+        id: "timesheets",
+        name: "Timesheets",
+        description: "Weekly time tracking, job hours, and technician sign-off.",
+        forms: [
+          {
+            title: "Weekly Timesheet",
+            description: "Log daily work lines, job types, hours, and signature.",
+            path: "./timesheets/weekly-timesheet.html",
+            ready: true
+          }
+        ]
+      },
+      {
+        id: "health-and-safety",
+        name: "Health & Safety forms",
+        description: "Site safety checks, hazards, and incident reporting.",
+        forms: [
+          {
+            title: "Health & Safety Form (Coming Soon)",
+            description: "Placeholder ready for your H&S form templates.",
+            path: "./health-and-safety/placeholder.html",
+            ready: false
+          }
+        ]
+      },
+      {
+        id: "employee-forms",
+        name: "Employee Forms",
+        description: "Leave requests, staff details, and HR submissions.",
+        forms: [
+          {
+            title: "Employee Form (Coming Soon)",
+            description: "Placeholder ready for leave and staff forms.",
+            path: "./employee-forms/placeholder.html",
+            ready: false
+          }
+        ]
+      },
+      {
+        id: "checklist-forms",
+        name: "Checklist Forms",
+        description: "Pre-start checks, compliance inspections, and asset checklists.",
+        forms: [
+          {
+            title: "Checklist Form (Coming Soon)",
+            description: "Placeholder ready for inspection checklists.",
+            path: "./checklist-forms/placeholder.html",
+            ready: false
+          }
+        ]
+      },
+      {
+        id: "service-forms",
+        name: "Service Form",
+        description: "Callouts, alarm/sprinkler attendance, and job work carried out.",
+        forms: [
+          {
+            title: "Service Call Report",
+            description: "Record notification details, attendance times, system/event, and work done.",
+            path: "./service-forms/service-call-report.html",
+            ready: true
+          }
+        ]
       }
+    ];
+
+    const sectionGrid = document.getElementById("section-grid");
+    const formsCard = document.getElementById("forms-card");
+    const selectedSectionTitle = document.getElementById("selected-section-title");
+    const selectedSectionDesc = document.getElementById("selected-section-desc");
+    const formList = document.getElementById("form-list");
+
+    let activeSectionId = null;
+
+    function renderFormsForSection(section) {
+      selectedSectionTitle.textContent = section.name;
+      selectedSectionDesc.textContent = section.description;
+      formList.innerHTML = "";
+
+      section.forms.forEach((frm) => {
+        const item = document.createElement("a");
+        item.className = "form-link-card";
+        item.href = frm.path;
+
+        const badgeHtml = frm.ready
+          ? `<span class="badge badge-ready">Ready</span>`
+          : `<span class="badge badge-draft">Template</span>`;
+
+        item.innerHTML = `
+          <div class="form-link-top">
+            <strong>${frm.title}</strong>
+            ${badgeHtml}
+          </div>
+          <div class="subtitle">${frm.description}</div>
+        `;
+        formList.appendChild(item);
+      });
+
+      formsCard.style.display = "block";
     }
 
-    function clearSignature() {
-      const dpr = window.devicePixelRatio || 1;
-      sigCtx.save();
-      sigCtx.setTransform(1, 0, 0, 1, 0, 0);
-      sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
-      sigCtx.restore();
-      hasSignature = false;
-      lastPoint = null;
-      updateSigStatus();
-    }
+    PORTAL_SECTIONS.forEach((section) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "section-btn";
+      btn.innerHTML = `
+        <span class="section-btn-title">${section.name}</span>
+        <span class="section-btn-meta">${section.forms.length} ${section.forms.length === 1 ? "form" : "forms"}</span>
+      `;
 
-    function getCanvasPoint(e) {
-      const rect = sigCanvas.getBoundingClientRect();
-      return {
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top
-      };
-    }
+      btn.addEventListener("click", () => {
+        activeSectionId = section.id;
+        sectionGrid.querySelectorAll(".section-btn").forEach((el) => el.classList.remove("active"));
+        btn.classList.add("active");
+        renderFormsForSection(section);
+      });
 
-    sigCanvas.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      sigCanvas.setPointerCapture(e.pointerId);
-      isDrawing = true;
-      lastPoint = getCanvasPoint(e);
-
-      // Draw a dot in case the user only taps
-      sigCtx.beginPath();
-      sigCtx.arc(lastPoint.x, lastPoint.y, sigCtx.lineWidth / 2, 0, Math.PI * 2);
-      sigCtx.fillStyle = sigCtx.strokeStyle;
-      sigCtx.fill();
-
-      hasSignature = true;
-      updateSigStatus();
+      sectionGrid.appendChild(btn);
     });
-
-    sigCanvas.addEventListener("pointermove", (e) => {
-      if (!isDrawing || !lastPoint) return;
-      e.preventDefault();
-      const pt = getCanvasPoint(e);
-
-      sigCtx.beginPath();
-      sigCtx.moveTo(lastPoint.x, lastPoint.y);
-      sigCtx.lineTo(pt.x, pt.y);
-      sigCtx.stroke();
-
-      lastPoint = pt;
-      hasSignature = true;
-      updateSigStatus();
-    });
-
-    const stopDrawing = (e) => {
-      if (!isDrawing) return;
-      if (e && sigCanvas.hasPointerCapture?.(e.pointerId)) {
-        sigCanvas.releasePointerCapture(e.pointerId);
-      }
-      isDrawing = false;
-      lastPoint = null;
-    };
-
-    sigCanvas.addEventListener("pointerup", stopDrawing);
-    sigCanvas.addEventListener("pointercancel", stopDrawing);
-    clearSigBtn.addEventListener("click", clearSignature);
-    window.addEventListener("resize", () => resizeSignatureCanvas(true));
-
-    function getWeekdayFromDateStr(dateStr) {
-      if (!dateStr) return "—";
-      const parts = dateStr.split("-").map(Number);
-      if (parts.length !== 3) return "—";
-      const d = new Date(parts[0], parts[1] - 1, parts[2]);
-      if (Number.isNaN(d.getTime())) return "—";
-      return WEEKDAYS[d.getDay()];
-    }
-
-    function calculateHours(startStr, endStr) {
-      if (!startStr || !endStr) return null;
-      const [sh, sm] = startStr.split(":").map(Number);
-      const [eh, em] = endStr.split(":").map(Number);
-      if ([sh, sm, eh, em].some(Number.isNaN)) return null;
-
-      let startMins = sh * 60 + sm;
-      let endMins = eh * 60 + em;
-
-      if (endMins < startMins) {
-        endMins += 24 * 60;
-      }
-
-      const diffHours = (endMins - startMins) / 60;
-      return Math.round(diffHours * 100) / 100;
-    }
-
-    function updateWeeklyTotal() {
-      let sum = 0;
-      linesContainer.querySelectorAll(".line-total-hours").forEach((input) => {
-        const val = parseFloat(input.value);
-        if (!Number.isNaN(val) && val > 0) {
-          sum += val;
-        }
-      });
-      weeklyTotalEl.textContent = sum.toFixed(2);
-    }
-
-    function renumberLines() {
-      const cards = linesContainer.querySelectorAll(".line-card");
-      cards.forEach((card, idx) => {
-        card.querySelector(".line-number").textContent = idx + 1;
-        const removeBtn = card.querySelector(".remove-line-btn");
-        removeBtn.style.display = cards.length > 1 ? "inline-block" : "none";
-      });
-    }
-
-    function addLine(defaultDate = "") {
-      const clone = lineTemplate.content.cloneNode(true);
-      const card = clone.querySelector(".line-card");
-
-      const dateInput = card.querySelector(".line-date");
-      const weekdayEl = card.querySelector(".line-weekday");
-      const startInput = card.querySelector(".line-start-time");
-      const endInput = card.querySelector(".line-end-time");
-      const hoursInput = card.querySelector(".line-total-hours");
-      const removeBtn = card.querySelector(".remove-line-btn");
-
-      if (defaultDate) {
-        dateInput.value = defaultDate;
-        weekdayEl.textContent = getWeekdayFromDateStr(defaultDate);
-      }
-
-      dateInput.addEventListener("change", () => {
-        weekdayEl.textContent = getWeekdayFromDateStr(dateInput.value);
-      });
-
-      const autoCalc = () => {
-        const calc = calculateHours(startInput.value, endInput.value);
-        if (calc !== null) {
-          hoursInput.value = calc.toFixed(2);
-          updateWeeklyTotal();
-        }
-      };
-
-      startInput.addEventListener("change", autoCalc);
-      endInput.addEventListener("change", autoCalc);
-      hoursInput.addEventListener("input", updateWeeklyTotal);
-
-      removeBtn.addEventListener("click", () => {
-        card.remove();
-        renumberLines();
-        updateWeeklyTotal();
-      });
-
-      linesContainer.appendChild(card);
-      renumberLines();
-      updateWeeklyTotal();
-    }
-
-    function setStatus(type, message) {
-      statusMsg.className = `status ${type}`;
-      statusMsg.textContent = message;
-    }
-
-    addLineBtn.addEventListener("click", () => {
-      const existingDates = Array.from(linesContainer.querySelectorAll(".line-date"))
-        .map((el) => el.value)
-        .filter(Boolean);
-      const lastDate = existingDates[existingDates.length - 1] || "";
-      addLine(lastDate);
-    });
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      statusMsg.className = "status";
-      statusMsg.textContent = "";
-
-      const techSelect = document.getElementById("technician");
-      const technicianId = techSelect.value;
-      const technicianName = techSelect.options[techSelect.selectedIndex]?.text || "";
-      const weekStart = document.getElementById("week-start").value;
-      const weekEnd = document.getElementById("week-end").value;
-
-      if (weekStart && weekEnd && weekEnd < weekStart) {
-        setStatus("err", "Week Ends date cannot be earlier than Week Starts date.");
-        return;
-      }
-
-      const lines = Array.from(linesContainer.querySelectorAll(".line-card")).map((card, i) => {
-        const date = card.querySelector(".line-date").value;
-        const weekday = getWeekdayFromDateStr(date);
-        const jobType = card.querySelector(".line-job-type").value;
-        const siteName = card.querySelector(".line-site-name").value.trim();
-        const jobNumber = card.querySelector(".line-job-number").value.trim();
-        const startTime = card.querySelector(".line-start-time").value;
-        const endTime = card.querySelector(".line-end-time").value;
-        const totalHours = parseFloat(card.querySelector(".line-total-hours").value) || 0;
-        const notes = card.querySelector(".line-notes-input").value.trim();
-
-        return {
-          lineNumber: i + 1,
-          date,
-          weekday,
-          jobType,
-          siteName,
-          jobNumber,
-          startTime,
-          endTime,
-          totalHours,
-          notes
-        };
-      });
-
-      const weeklyTotalHours = lines.reduce((acc, row) => acc + row.totalHours, 0);
-      const signatureDataUrl = hasSignature ? sigCanvas.toDataURL("image/png") : null;
-
-      const summaryText = [
-        `Form Type: Timesheet`,
-        `Technician: ${technicianName} (${technicianId})`,
-        `Week: ${weekStart} to ${weekEnd}`,
-        `Total Hours: ${weeklyTotalHours.toFixed(2)}`,
-        `Signature: ${hasSignature ? "Provided (PNG)" : "Not provided"}`,
-        `--- Entries ---`,
-        ...lines.map(
-          (l) =>
-            `#${l.lineNumber} | ${l.date} (${l.weekday}) | ${l.jobType} | Site: ${l.siteName} | Job #: ${l.jobNumber} | ${l.startTime}-${l.endTime} (${l.totalHours.toFixed(2)}h)${l.notes ? ` | Notes: ${l.notes}` : ""}`
-        )
-      ].join("\n");
-
-      const payload = {
-        formType: "Timesheet",
-        technicianId,
-        technicianName,
-        weekStart,
-        weekEnd,
-        weeklyTotalHours,
-        hasSignature,
-        signatureDataUrl,
-        lines,
-        summaryText
-      };
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Submitting...";
-
-      try {
-        const res = await fetch(WORKER_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-
-        setStatus("ok", "Timesheet submitted successfully.");
-        form.reset();
-        clearSignature();
-        linesContainer.innerHTML = "";
-        addLine();
-      } catch (err) {
-        setStatus("err", `Error submitting timesheet (${err.message}).`);
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Submit Timesheet";
-      }
-    });
-
-    resizeSignatureCanvas(false);
-    addLine();
   </script>
 </body>
 </html>
